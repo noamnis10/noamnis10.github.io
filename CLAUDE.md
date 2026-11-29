@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` (שורש) | עמוד הבית של האתר, רשימת האפליקציות |
 | `kis/index.html` | **כל האפליקציה בקובץ אחד**: CSS, HTML, ואז סקריפט אחד (`<script>{ ... }</script>`) עם עזרים, מצב, מנוע חישוב, ממשק, ייבוא, גיבוי ו-onboarding |
-| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.1.0`) |
+| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.2.0`) |
 | `kis/manifest.json`, `kis/icons/` | התקנה למסך הבית |
 | `kis/lib/xlsx.min.js` | SheetJS 0.18.5, נטען עצלות רק בייבוא קובץ |
 | `tests/` | בדיקות Playwright (pytest) מקצה לקצה. `conftest.py` מכיל שרת מקומי ו-page-object בשם `App` |
@@ -24,7 +24,7 @@
 python3 -m http.server 8000          # http://localhost:8000/kis/
 pip install -r tests/requirements.txt
 python -m playwright install chromium
-python -m pytest tests -q            # כ-30 בדיקות, כדקה
+python -m pytest tests -q            # כ-45 בדיקות, כדקה
 ```
 
 - אם יש Chromium מותקן מראש, אפשר `CHROME_PATH=/path/to/chromium` (ה-fixture קורא את המשתנה).
@@ -69,6 +69,12 @@ tx: {id, d:'YYYY-MM-DD', amt(>0), t:'exp'|'inc', m:'card'|'now', cat, note, n(ת
 - כספים: `r2()` מעגל לאגורות. תאריכים הם מחרוזות `YYYY-MM-DD` (השוואה מילונית תקינה), וחשבון ימים דרך `diffD` ב-UTC.
 - כל שינוי מצב עובר דרך `withUndo(msg, fn)`: מצלם `S` ו-`M`, מריץ, שומר (`touch`), מצייר ומציג ביטול. `touch(keys)` מתעלם מהארגומנט ושומר הכול (שריד).
 - מחרוזות מהמשתמש נכנסות ל-HTML דרך `esc()` בלבד.
+
+### הוצאות לפי יום (`daysCard`, `openCal`, `dayExp`, `txRow`)
+- הסכום ליום = מחיר מלא של הוצאות (`spendOn(t)`: `t:'exp'` ולא `src:'opening'`), בלי קשר לאשראי או לתשלומים. זה שונה במכוון מ"הוצאת היום" של `compute()` (ראו `docs/kis-calculations.md`).
+- `daysCard()` מצייר את 7 הימים בלשונית "תנועות" (נסתר בזמן חיפוש). `openCal(day)` פותח חלון לוח שנה עם בחירת יום, וחוזר ומצייר את עצמו (`rer`) בכל בחירה. אין שמירה ואין שינוי נתונים.
+- `txRow(t)` הוא שורת תנועה משותפת לרשימה ולפאנל היום. אל תשכפלו אותה.
+- בדיקות: `tests/test_days.py`.
 
 ### סימולטור "מה אם?" (`whatIf`, `simHtml`, `simLine`)
 - `whatIf([null|tx, ...])` מחליף זמנית את `S` ו-`M` בעותק (`clone`), מריץ `compute()` לכל וריאנט (דוחף את ההוצאה לעותק ושולף אותה), ומחזיר את `S` ו-`M` המקוריים ב-`finally`. אין בו `touch`/`lsSave`, ולכן אי אפשר שישמור משהו. **אין לשכפל את לוגיקת החישוב:** כל מספר במסך מגיע מ-`compute()`, והנגזרת היחידה היא `fwd(c)` (תקציב יומי להמשך = `avail/daysLeft`).
