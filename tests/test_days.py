@@ -258,3 +258,46 @@ def test_day_views_are_at_least_44px_tall(app):
     assert min(h("#dstrip .dp:not(:disabled)")) >= 44
     open_cal(app)
     assert min(h("#sheet [data-cd], #sheet [data-cn], #sheet .x")) >= 44
+
+
+# ---------- today leads with "allowed today" ----------
+
+def test_today_shows_how_much_is_allowed_like_the_home_hero(app):
+    app.open(); app.onboard(); app.tab("list")
+    box = "#dvallow"
+    assert app.p.is_visible(box) and "מותר לך להוציא היום" in app.p.inner_text(box)
+    c = app.calc()
+    assert float(app.p.get_attribute(box, "data-safe")) == c["safe"] == 45
+    assert "₪45" in app.p.inner_text(f"{box} .big") and "תקציב יומי" in app.p.inner_text(f"{box} .sub")
+    assert app.p.get_attribute(box, "data-st") == c["st"] == "ok"
+    assert "לא הוצאת כלום" in app.p.inner_text("#dvtot")  # the spent total is still there, smaller
+
+
+def test_allowed_amount_matches_home_and_follows_spending(app):
+    app.open(); app.onboard()
+    app.add("30", "food")
+    app.tab("home")
+    hero = app.p.inner_text(".hero .big")
+    app.tab("list")
+    assert app.p.inner_text("#dvallow .big") == hero and "₪15" in hero
+    assert "הוצאת" in app.p.inner_text("#dvtot") and panel_total(app) == 30
+
+
+def test_allowed_block_takes_the_status_colour(app):
+    app.open(); app.onboard()
+    app.add("1200", "shop")  # more than is free
+    app.tab("list")
+    assert app.p.get_attribute("#dvallow", "data-st") == "bad"
+    assert "bad" in app.p.get_attribute("#dvallow", "class").split()
+    assert "₪0" in app.p.inner_text("#dvallow .big")
+
+
+def test_other_days_and_the_calendar_show_what_was_spent_instead(app):
+    seeded(app)
+    assert app.p.locator("#dvallow").count() == 1
+    app.p.click(pill("2026-11-25"))
+    assert app.p.locator("#dvallow").count() == 0 and "הוצאת" in app.p.inner_text("#dvtot")
+    app.p.click(pill("2026-11-26"))
+    assert app.p.locator("#dvallow").count() == 1  # back on today
+    open_cal(app)
+    assert app.p.locator("#calallow").count() == 0 and "הוצאת" in app.p.inner_text("#caltot")

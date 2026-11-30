@@ -144,6 +144,8 @@ textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
 .dp.has .dt{background:#e8a33b}.dp.today{border-color:var(--line)}
 .dp.sel{border-color:var(--ink);background:var(--card2)}.dp.sel .dt{background:var(--ink)}.dp:disabled{opacity:.3}
 .dpn{border-top:1px solid var(--line);padding-top:10px}
+.hero.mini{margin:6px 0 10px;padding:14px 16px 12px}.hero.mini .big{font-size:clamp(40px,13vw,56px)}
+.tt{font-size:17px;font-weight:500;margin:0 0 6px}
 .cmp{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px 10px;align-items:center}
 .cmp .k{font-size:14px;color:var(--mute)}.cmp .hd{font-size:13px;color:var(--mute);font-weight:500}
 .cmp .v{font-size:19px;font-weight:700}.cmp .v .h{font-size:12px;font-weight:400;color:var(--red);margin-top:2px}
@@ -468,12 +470,19 @@ const spendOn=t=>t.t==='exp'&&t.src!=='opening';
 const relDay=(d,T)=>{const n=diffD(d,T);return n===0?'היום':n===1?'אתמול':n===2?'שלשום':'לפני '+n+' ימים'};
 const WD=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 let daySel=null,daySelT=null;   // day picked in the strip (reset to today on a new day)
-function dayPanel(sel,id,cls){  // total + transactions of one day; shared by the strip and the calendar
+function dayPanel(sel,id,cls,allow){  // total + transactions of one day; shared by the strip and the calendar. allow: on today, lead with "allowed today" (same compute() as the home hero)
  const T=todayS(),dtx=allTx().filter(t=>t.d===sel&&t.src!=='opening').sort((a,b)=>(b.c||0)-(a.c||0));
  const exp=r2(dtx.filter(t=>t.t==='exp').reduce((a,t)=>a+t.amt,0)),inc=r2(dtx.filter(t=>t.t==='inc').reduce((a,t)=>a+t.amt,0));
  return '<div class="'+cls+'" id="'+id+'day"><h3>'+dlong(sel)+'<small>'+relDay(sel,T)+'</small></h3>'
-  +'<div class="big2" id="'+id+'tot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</div>'+(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')
+  +(allow&&sel===T?allowedHtml(id):'')
+  +'<div class="'+(allow&&sel===T?'tt':'big2')+'" id="'+id+'tot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</div>'+(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')
   +dtx.map(txRow).join('')+'</div>';
+}
+function allowedHtml(id){  // the home hero's number, in a compact block, tinted by the status colour
+ const c=compute(),used=c.daily>0?Math.min(100,c.spentToday/c.daily*100):100;
+ return '<div class="hero mini '+(c.st==='ok'?'':c.st)+'" id="'+id+'allow" data-safe="'+c.safe+'" data-st="'+c.st+'"><div class="lbl">מותר לך להוציא היום</div><div class="big">'+money(c.safe)+'</div>'
+  +'<div class="sub">'+(c.daily>0?'תקציב יומי '+money(c.daily)+' · הוצאת היום '+money(c.spentToday):'אין כרגע כסף פנוי להוצאות. כדאי לעצור הוצאות לא הכרחיות.')+'</div>'
+  +'<div class="bar"><i style="width:'+used.toFixed(0)+'%"></i></div></div>';
 }
 function stripHtml(sel){  // oldest day first = rightmost in RTL, so swiping right goes back in time; a week ahead is dimmed
  const T=todayS(),txs=allTx(),by={};for(const t of txs)if(spendOn(t))by[t.d]=1;
@@ -490,13 +499,13 @@ function daysCard(){
  const T=todayS();if(!daySel||daySelT!==T||daySel>T){daySel=T;daySelT=T}
  return '<div class="card" id="daysc"><h3>הוצאות לפי יום<button class="btn g" data-a="cal">'+icon('cal')+'לוח שנה</button></h3>'
   +'<div class="dstrip" id="dstrip" role="group" aria-label="בחירת יום. אפשר להחליק לימים קודמים">'+stripHtml(daySel)+'</div>'
-  +'<div id="dvbox">'+dayPanel(daySel,'dv','dpn')+'</div></div>';
+  +'<div id="dvbox">'+dayPanel(daySel,'dv','dpn',true)+'</div></div>';
 }
 function centerStrip(){const p=document.querySelector('#dstrip .dp.sel');if(p)p.scrollIntoView({inline:'center',block:'nearest'})}
 function selectDay(d,center){
  daySel=d;daySelT=todayS();
  document.querySelectorAll('#dstrip .dp').forEach(b=>{const on=b.dataset.day===d;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)});
- const box=$('#dvbox');if(box)box.innerHTML=dayPanel(d,'dv','dpn');
+ const box=$('#dvbox');if(box)box.innerHTML=dayPanel(d,'dv','dpn',true);
  if(center)centerStrip();
 }
 function openCal(sel0){
