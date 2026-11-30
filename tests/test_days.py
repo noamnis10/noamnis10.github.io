@@ -268,7 +268,7 @@ def test_today_shows_how_much_is_allowed_like_the_home_hero(app):
     assert app.p.is_visible(box) and "מותר לך להוציא היום" in app.p.inner_text(box)
     c = app.calc()
     assert float(app.p.get_attribute(box, "data-safe")) == c["safe"] == 45
-    assert "₪45" in app.p.inner_text(f"{box} .big") and "תקציב יומי" in app.p.inner_text(f"{box} .sub")
+    assert "₪45" in app.p.inner_text(f"{box} .tc-num") and "תקציב יומי" in app.p.inner_text(f"{box} .tc-sub")
     assert app.p.get_attribute(box, "data-st") == c["st"] == "ok"
     assert "לא הוצאת כלום" in app.p.inner_text("#dvtot")  # the spent total is still there, smaller
 
@@ -279,7 +279,7 @@ def test_allowed_amount_matches_home_and_follows_spending(app):
     app.tab("home")
     hero = app.p.inner_text(".hero .big")
     app.tab("list")
-    assert app.p.inner_text("#dvallow .big") == hero and "₪15" in hero
+    assert app.p.inner_text("#dvallow .tc-num") == hero and "₪15" in hero
     assert "הוצאת" in app.p.inner_text("#dvtot") and panel_total(app) == 30
 
 
@@ -289,7 +289,7 @@ def test_allowed_block_takes_the_status_colour(app):
     app.tab("list")
     assert app.p.get_attribute("#dvallow", "data-st") == "bad"
     assert "bad" in app.p.get_attribute("#dvallow", "class").split()
-    assert "₪0" in app.p.inner_text("#dvallow .big")
+    assert "₪0" in app.p.inner_text("#dvallow .tc-num")
 
 
 def test_other_days_and_the_calendar_show_what_was_spent_instead(app):
@@ -301,3 +301,69 @@ def test_other_days_and_the_calendar_show_what_was_spent_instead(app):
     assert app.p.locator("#dvallow").count() == 1  # back on today
     open_cal(app)
     assert app.p.locator("#calallow").count() == 0 and "הוצאת" in app.p.inner_text("#caltot")
+
+
+# ---------- the card: ring, delta vs yesterday, plain sentence ----------
+
+def ring(app):
+    return app.p.evaluate("""()=>{const r=document.querySelector('#dvallow .tc-ring'),a=r.querySelector('.arc');
+      return {pct:r.querySelector('.rc b').textContent,label:r.getAttribute('aria-label'),
+        arc:a?{off:parseFloat(a.style.strokeDashoffset),c:parseFloat(a.style.strokeDasharray)}:null}}""")
+
+
+def test_ring_shows_how_much_of_todays_budget_is_used(app):
+    app.open(); app.onboard(); app.tab("list")
+    r = ring(app)
+    assert r["pct"] == "0%" and r["arc"] is None and "0 אחוז" in r["label"]  # nothing used: no arc, not even a dot
+    app.add("30", "food"); app.tab("home"); app.tab("list")
+    r = ring(app)
+    assert r["pct"] == "67%" and "67 אחוז" in r["label"]  # 30 of 45
+    assert abs(r["arc"]["off"] - r["arc"]["c"] * (1 - 30 / 45)) < 0.5
+    app.add("100", "shop"); app.tab("home"); app.tab("list")
+    r = ring(app)
+    assert r["pct"] == "100%" and abs(r["arc"]["off"]) < 0.01  # over budget: full ring, never more
+
+
+def test_message_follows_the_status(app):
+    app.open(); app.onboard(); app.tab("list")
+    msg = lambda: app.p.inner_text("#dvallow .tc-msg")
+    assert "עוד לא הוצאת היום" in msg()
+    app.add("30", "food"); app.tab("home"); app.tab("list")
+    assert "בתוך התקציב" in msg()
+    app.add("1200", "shop"); app.tab("home"); app.tab("list")
+    assert "אין כרגע כסף פנוי" in msg()
+    assert not any(ch in app.p.inner_text("#dvallow") for ch in "—–")  # no em or en dashes in the copy
+
+
+def test_delta_compares_with_the_day_before(app):
+    seeded(app)
+    today = app.p.inner_text("#dvallow .tc-delta")
+    assert "עד עכשיו" in today and "₪4.50" in today and "יותר מאתמול" in today  # 50 vs 45.5
+    assert "more" in app.p.get_attribute("#dvallow .tc-delta", "class").split()
+    app.p.click(pill("2026-11-23"))   # 100 vs 20 the day before
+    assert "₪80 יותר מהיום שלפני" in app.p.inner_text("#dvday .tc-delta")
+    app.p.click(pill("2026-11-24"))   # nothing vs 100
+    delta = app.p.inner_text("#dvday .tc-delta")
+    assert "₪100 פחות מהיום שלפני" in delta and "good" in app.p.get_attribute("#dvday .tc-delta", "class").split()
+    app.p.click(pill("2026-11-20"))   # nothing on both days: no line
+    assert app.p.locator("#dvday .tc-delta").count() == 0
+
+
+def test_past_days_use_the_same_card_without_the_ring(app):
+    seeded(app)
+    app.p.click(pill("2026-11-25"))
+    assert app.p.locator("#dvday .tc.past").count() == 1 and app.p.locator("#dvday .tc-ring").count() == 0
+    assert "₪45.50" in app.p.inner_text("#dvday .tc-num") and "הוצאת ביום" in app.p.inner_text("#dvtot")
+    app.p.click(pill("2026-11-26"))
+    assert app.p.locator("#dvday .tc-ring").count() == 1 and app.p.locator("#dvday .tc.past").count() == 0
+
+
+def test_card_text_never_overflows_on_a_small_phone(app):
+    app.p.set_viewport_size({"width": 320, "height": 640})
+    seeded(app)
+    app.p.evaluate("()=>{(__kis.M['2026-11']).push({id:'big',d:'2026-11-26',amt:123456,t:'exp',m:'now',cat:'shop',note:'',n:1,c:1,src:''})}")
+    app.tab("home"); app.tab("list")
+    over = app.p.evaluate("""()=>[...document.querySelectorAll('#dvallow *')].filter(e=>{const r=e.getBoundingClientRect(),p=document.querySelector('#dvallow').getBoundingClientRect();
+      return r.width>0&&(r.left<p.left-1||r.right>p.right+1)}).map(e=>e.className||e.tagName)""")
+    assert over == []
+    assert app.p.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")

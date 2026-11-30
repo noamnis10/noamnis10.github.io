@@ -135,7 +135,22 @@ textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
 .cd b{font-weight:500}.cd span{font-size:10px;opacity:.8;min-height:12px}
 .cd.today{border-color:var(--mute)}.cd.sel{border-color:var(--accent);font-weight:700}.cd:disabled{opacity:.3}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.calh b{font-size:18px}
-.big2{font-size:28px;font-weight:700;margin:2px 0 6px}
+.tc{--sc:var(--green);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 16px;margin:8px 0 10px;border-radius:22px;background:var(--card2);border:1px solid var(--line)}
+.tc.warn{--sc:#c99700}.tc.bad{--sc:var(--red)}
+.tc-main{flex:1;min-width:0}
+.tc-num{font-size:clamp(46px,14.5vw,64px);font-weight:700;line-height:1;letter-spacing:-.03em}
+.tc.past .tc-num{font-size:clamp(38px,12vw,48px)}
+.tc-lbl{font-size:16px;color:var(--mute);margin-top:6px}
+.tc-delta{font-size:15px;font-weight:600;color:var(--mute);margin-top:10px}.tc-delta.good{color:var(--green)}.tc-delta.more{color:var(--red)}
+.tc-msg{font-size:15px;font-weight:600;line-height:1.35;margin-top:6px}
+.tc-sub{font-size:13px;color:var(--mute);margin-top:8px}
+.tc-ring{position:relative;flex:none;width:104px;height:104px}
+.tc-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.tc-ring circle{fill:none;stroke-width:12}
+.tc-ring .trk{stroke:color-mix(in srgb,var(--sc) 20%,transparent)}
+.tc-ring .arc{stroke:var(--sc);stroke-linecap:round;animation:ringin .9s cubic-bezier(.16,1,.3,1)}
+@keyframes ringin{from{stroke-dashoffset:var(--c)}}
+.rc{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.15}.rc b{font-size:19px;font-weight:700}.rc span{font-size:11px;color:var(--mute)}
 .dstrip{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 2px 10px;margin:2px -4px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .dstrip::-webkit-scrollbar{display:none}
 .dp{flex:none;width:48px;min-height:96px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:2px solid transparent;color:var(--ink)}
@@ -143,9 +158,7 @@ textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
 .dp .dt{display:block;width:7px;height:7px;border-radius:50%;background:transparent;margin-top:2px}
 .dp.has .dt{background:#e8a33b}.dp.today{border-color:var(--line)}
 .dp.sel{border-color:var(--ink);background:var(--card2)}.dp.sel .dt{background:var(--ink)}.dp:disabled{opacity:.3}
-.dpn{border-top:1px solid var(--line);padding-top:10px}
-.hero.mini{margin:6px 0 10px;padding:14px 16px 12px}.hero.mini .big{font-size:clamp(40px,13vw,56px)}
-.tt{font-size:17px;font-weight:500;margin:0 0 6px}
+
 .cmp{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px 10px;align-items:center}
 .cmp .k{font-size:14px;color:var(--mute)}.cmp .hd{font-size:13px;color:var(--mute);font-weight:500}
 .cmp .v{font-size:19px;font-weight:700}.cmp .v .h{font-size:12px;font-weight:400;color:var(--red);margin-top:2px}
@@ -154,7 +167,7 @@ textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
 .pill{display:inline-block;padding:2px 12px;border-radius:12px;font-size:14px;font-weight:500}
 .pill.ok{background:var(--ok);color:var(--okInk)}.pill.warn{background:var(--warn);color:var(--warnInk)}.pill.bad{background:var(--bad);color:var(--badInk)}
 .lg{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:6px}.lg i{display:inline-block;width:22px;height:0;border-top:2.5px solid currentColor;vertical-align:middle;margin-inline-end:6px}.lg i.b{border-top-style:dashed;opacity:.6}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.tc-ring .arc{animation:none}}
 </style>
 </head>
 <body>
@@ -470,19 +483,36 @@ const spendOn=t=>t.t==='exp'&&t.src!=='opening';
 const relDay=(d,T)=>{const n=diffD(d,T);return n===0?'היום':n===1?'אתמול':n===2?'שלשום':'לפני '+n+' ימים'};
 const WD=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 let daySel=null,daySelT=null;   // day picked in the strip (reset to today on a new day)
-function dayPanel(sel,id,cls,allow){  // total + transactions of one day; shared by the strip and the calendar. allow: on today, lead with "allowed today" (same compute() as the home hero)
- const T=todayS(),dtx=allTx().filter(t=>t.d===sel&&t.src!=='opening').sort((a,b)=>(b.c||0)-(a.c||0));
- const exp=r2(dtx.filter(t=>t.t==='exp').reduce((a,t)=>a+t.amt,0)),inc=r2(dtx.filter(t=>t.t==='inc').reduce((a,t)=>a+t.amt,0));
- return '<div class="'+cls+'" id="'+id+'day"><h3>'+dlong(sel)+'<small>'+relDay(sel,T)+'</small></h3>'
-  +(allow&&sel===T?allowedHtml(id):'')
-  +'<div class="'+(allow&&sel===T?'tt':'big2')+'" id="'+id+'tot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</div>'+(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')
-  +dtx.map(txRow).join('')+'</div>';
+const sumOn=d=>r2(allTx().filter(t=>t.d===d&&spendOn(t)).reduce((a,t)=>a+t.amt,0));
+function deltaHtml(cur,prev,phrase,prefix){  // spending vs the day before; nothing to say when both are empty
+ if(!cur&&!prev)return '';
+ const d=r2(cur-prev);
+ return '<div class="tc-delta'+(d<0?' good':d>0?' more':'')+'">'+prefix+(d===0?'בדיוק כמו '+phrase.slice(1):money(Math.abs(d),1)+(d<0?' פחות ':' יותר ')+phrase)+'</div>';
 }
-function allowedHtml(id){  // the home hero's number, in a compact block, tinted by the status colour
- const c=compute(),used=c.daily>0?Math.min(100,c.spentToday/c.daily*100):100;
- return '<div class="hero mini '+(c.st==='ok'?'':c.st)+'" id="'+id+'allow" data-safe="'+c.safe+'" data-st="'+c.st+'"><div class="lbl">מותר לך להוציא היום</div><div class="big">'+money(c.safe)+'</div>'
-  +'<div class="sub">'+(c.daily>0?'תקציב יומי '+money(c.daily)+' · הוצאת היום '+money(c.spentToday):'אין כרגע כסף פנוי להוצאות. כדאי לעצור הוצאות לא הכרחיות.')+'</div>'
-  +'<div class="bar"><i style="width:'+used.toFixed(0)+'%"></i></div></div>';
+function todayMsg(c){  // one plain sentence that mirrors compute().st
+ if(c.avail<=0)return 'אין כרגע כסף פנוי להוצאות. כדאי לעצור הוצאות לא הכרחיות.';
+ if(c.st==='bad')return c.runDays===0?'בקצב הזה הכסף כבר נגמר. כדאי להאט.':'בקצב הזה הכסף נגמר ב-'+runOf(c)+'. כדאי להאט.';
+ if(c.st==='warn')return c.runDays!==null&&c.runDays<S.alertDays*2?'הכסף יספיק עד '+runOf(c)+'. כדאי לשים לב לקצב.':'כמעט סיימת את התקציב של היום.';
+ return c.spentToday>0?'אתה בתוך התקציב של היום.':'עוד לא הוצאת היום. כל התקציב מחכה לך.';
+}
+function todayCard(id,exp,prev){  // the home hero's numbers (one compute()), as a card with a progress ring
+ const c=compute(),used=c.daily>0?Math.min(100,c.spentToday/c.daily*100):100,C=2*Math.PI*46,off=C*(1-used/100);
+ return '<div class="tc '+(c.st==='ok'?'':c.st)+'" id="'+id+'allow" data-safe="'+c.safe+'" data-st="'+c.st+'"><div class="tc-main">'
+  +'<div class="tc-num">'+money(c.safe)+'</div><div class="tc-lbl">מותר לך להוציא היום</div>'
+  +deltaHtml(exp,prev,'מאתמול','עד עכשיו ')
+  +'<div class="tc-msg">'+todayMsg(c)+'</div>'
+  +'<div class="tc-sub">'+(c.daily>0?'תקציב יומי '+money(c.daily)+' · ':'')+'<span id="'+id+'tot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</span></div></div>'
+  +'<div class="tc-ring" role="img" aria-label="נוצלו '+Math.round(used)+' אחוז מהתקציב היומי"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="46"/>'
+  +(used>0?'<circle class="arc" cx="60" cy="60" r="46" style="stroke-dasharray:'+C.toFixed(2)+';stroke-dashoffset:'+off.toFixed(2)+';--c:'+C.toFixed(2)+'"/>':'')
+  +'</svg><div class="rc"><b>'+Math.round(used)+'%</b><span>נוצל</span></div></div></div>';
+}
+function dayPanel(sel,id,cls,allow){  // total + transactions of one day; shared by the strip and the calendar. allow: on today, lead with "left to spend today"
+ const T=todayS(),dtx=allTx().filter(t=>t.d===sel&&t.src!=='opening').sort((a,b)=>(b.c||0)-(a.c||0));
+ const exp=r2(dtx.filter(t=>t.t==='exp').reduce((a,t)=>a+t.amt,0)),inc=r2(dtx.filter(t=>t.t==='inc').reduce((a,t)=>a+t.amt,0)),prev=sumOn(addD(sel,-1));
+ const card=allow&&sel===T?todayCard(id,exp,prev)
+  :'<div class="tc past"><div class="tc-main" id="'+id+'tot" data-total="'+exp+'"><div class="tc-num">'+money(exp,1)+'</div><div class="tc-lbl">'+(exp?'הוצאת ביום':'לא הוצאת כלום')+'</div>'+deltaHtml(exp,prev,'מהיום שלפני','')+'</div></div>';
+ return '<div class="'+cls+'" id="'+id+'day"><h3>'+dlong(sel)+'<small>'+relDay(sel,T)+'</small></h3>'+card
+  +(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')+dtx.map(txRow).join('')+'</div>';
 }
 function stripHtml(sel){  // oldest day first = rightmost in RTL, so swiping right goes back in time; a week ahead is dimmed
  const T=todayS(),txs=allTx(),by={};for(const t of txs)if(spendOn(t))by[t.d]=1;
