@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` (שורש) | עמוד הבית של האתר, רשימת האפליקציות |
 | `kis/index.html` | **כל האפליקציה בקובץ אחד**: CSS, HTML, ואז סקריפט אחד (`<script>{ ... }</script>`) עם עזרים, מצב, מנוע חישוב, ממשק, ייבוא, גיבוי ו-onboarding |
-| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.4.1`) |
+| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.5.0`) |
 | `kis/manifest.json`, `kis/icons/` | התקנה למסך הבית |
 | `kis/lib/xlsx.min.js` | SheetJS 0.18.5, נטען עצלות רק בייבוא קובץ |
 | `tests/` | בדיקות Playwright (pytest) מקצה לקצה. `conftest.py` מכיל שרת מקומי ו-page-object בשם `App` |
@@ -24,7 +24,7 @@
 python3 -m http.server 8000          # http://localhost:8000/kis/
 pip install -r tests/requirements.txt
 python -m playwright install chromium
-python -m pytest tests -q            # כ-70 בדיקות, כשתי דקות
+python -m pytest tests -q            # כ-90 בדיקות, כשלוש דקות
 ```
 
 - אם יש Chromium מותקן מראש, אפשר `CHROME_PATH=/path/to/chromium` (ה-fixture קורא את המשתנה).
@@ -70,6 +70,14 @@ tx: {id, d:'YYYY-MM-DD', amt(>0), t:'exp'|'inc', m:'card'|'now', cat, note, n(ת
 - כל שינוי מצב עובר דרך `withUndo(msg, fn)`: מצלם `S` ו-`M`, מריץ, שומר (`touch`), מצייר ומציג ביטול. `touch(keys)` מתעלם מהארגומנט ושומר הכול (שריד).
 - מחרוזות מהמשתמש נכנסות ל-HTML דרך `esc()` בלבד.
 - **זום מבוטל במכוון** (בקשת הבעלים): `maximum-scale=1,user-scalable=no` ב-viewport, `touch-action:pan-x pan-y` על `html`/`body` (מאפשר גלילה והחלקה בלבד), וביטול `gesturestart/change/end` (ספארי מתעלם מ-`user-scalable=no`). **כל שדה טופס חייב להיות 16px לפחות**, אחרת iOS מקפיץ זום בפוקוס (כולל שדות נסתרים כמו `#dd`). בדיקות: `tests/test_nozoom.py`. המחיר: מי שזקוק להגדלה בגלל ראייה לא יכול להשתמש בה (WCAG 1.4.4), ולכן אל תקטינו טקסט מתחת לגדלים הנוכחיים.
+
+### תנועה וליטוש (בקשת הבעלים: חד ומהיר)
+- עקומות כמשתני CSS: `--ease-out` (`cubic-bezier(.23,1,.32,1)`) לכניסות ולתגובות, `--ease-drawer` (`cubic-bezier(.32,.72,0,1)`) לחלונות תחתונים. **לא `ease-in` ולא `transition:all`** (יש בדיקה שסורקת את כל האלמנטים). משכים: לחיצה 160ms, כניסת תוכן 180ms, גלגול מספר 240ms, חלון נפתח 320ms ונסגר 200ms (היציאה תמיד מהירה מהכניסה).
+- **תגובה ללחיצה**: `:active{transform:scale(.97)}` (FAB .94, לשונית .92, שורה .985, כפתור מלא .98) על כל אלמנט שנלחץ; מושבתים לא מגיבים. מוסיפים רכיב לחיץ חדש, מוסיפים אותו לרשימת ה-`transition` ולרשימת ה-`:active` בראש ה-CSS.
+- **אין אנימציה** במעבר בין לשונית לשונית (תדיר), ו-`#app.intro` (כניסת הכרטיסים, `rise` בהדרגה של עד 240ms) רץ רק ב-`renderHome` הראשון (`homeIntro`).
+- **חלון תחתון**: הידית (`.grab`, אזור גרירה של 28px) נגררת עם pointer events (`pointerdown/move/up` על `#sheet`, `touch-action:none`). מהירות מעל .3px/ms או משיכה של 35% מהגובה סוגרים, אחרת חוזר בקפיצה. סגנונות ה-inline של הגרירה מנוקים ב-`closeSheet` (בהסתרה) וגם בתחילת `openSheet`.
+- **החלפת יום** (`selectDay`): `.swapin` על הפאנל החדש (fade, 6px, blur של 2px) ו-`countTo` שמגלגל את `.tc-num` רק בין כרטיסים מאותו סוג (`data-k`: `allow` או `spent`).
+- **reduced motion**: `transition:none` לכול, ו-`animation:none` ל-`.swapin`, `#app.intro>*` והטבעת; `countTo` לא רץ. בדיקות: `tests/test_motion.py`. בבדיקות חלון תחתון פתוח כשיש `#sheet.on` (מתווסף בפריים הבא).
 
 ### הוצאות לפי יום (`daysCard`, `stripHtml`, `dayPanel`, `selectDay`, `openCal`, `txRow`)
 - הסכום ליום = מחיר מלא של הוצאות (`spendOn(t)`: `t:'exp'` ולא `src:'opening'`), בלי קשר לאשראי או לתשלומים. זה שונה במכוון מ"הוצאת היום" של `compute()` (ראו `docs/kis-calculations.md`).
