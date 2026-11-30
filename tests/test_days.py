@@ -1,4 +1,4 @@
-"""Spending by day: the last-7-days strip on the transactions tab and the calendar with a day picker.
+"""Spending by day: the swipeable day strip on the transactions tab and the calendar with a day picker.
 The fixed test clock is Thursday 2026-11-26."""
 
 SEED = """()=>{
@@ -11,6 +11,8 @@ SEED = """()=>{
   add('2026-10-31',77);add('2026-11-01',1800,'exp','card','house','bill:b1');   // fixed bills count too
 }"""
 
+STRIP = "#dstrip"
+
 
 def seeded(app):
     app.open(); app.onboard()
@@ -19,12 +21,20 @@ def seeded(app):
     app.p.wait_for_selector("#daysc")
 
 
-def sums(app):
-    return [float(x) for x in app.p.eval_on_selector_all("[data-day]", "els=>els.map(e=>e.querySelector('[data-sum]').dataset.sum)")]
+def pill(day):
+    return f'{STRIP} [data-day="{day}"]'
 
 
-def open_cal(app, day=None):
-    app.p.click(f'[data-day="{day}"]' if day else '[data-a="cal"]')
+def pressed(app, day):
+    return app.p.get_attribute(pill(day), "aria-pressed") == "true"
+
+
+def panel_total(app):
+    return float(app.p.get_attribute("#dvtot", "data-total"))
+
+
+def open_cal(app):
+    app.p.click('[data-a="cal"]')
     app.p.wait_for_selector("#sheet .calg")
 
 
@@ -32,19 +42,88 @@ def total(app):
     return float(app.p.get_attribute("#caltot", "data-total"))
 
 
-# ---------- the last 7 days ----------
+def strip_box(app):
+    return app.p.evaluate("""()=>{const r=e=>{const b=e.getBoundingClientRect();return {l:b.left,r:b.right,w:b.width,h:b.height}};
+      const s=document.querySelector('#dstrip');return {strip:r(s),sel:r(s.querySelector('.dp.sel')),sl:s.scrollLeft,sw:s.scrollWidth,cw:s.clientWidth}}""")
 
-def test_strip_shows_each_of_the_last_7_days_with_its_spending(app):
+
+# ---------- the day strip ----------
+
+def test_strip_shows_weekday_number_and_a_dot_for_days_with_spending(app):
     seeded(app)
-    rows = app.p.locator("[data-day]")
-    assert rows.count() == 7
-    labels = [rows.nth(i).locator("b").inner_text() for i in range(7)]
-    assert labels == ["היום", "אתמול", "שלשום", "לפני 3 ימים", "לפני 4 ימים", "לפני 5 ימים", "לפני 6 ימים"]
-    # 26: 30+20 | 25: 45.5 (income ignored) | 24: none | 23: 100 | 22: 12+8 | 21, 20: none
-    assert sums(app) == [50, 45.5, 0, 100, 20, 0, 0]
-    summary = app.p.inner_text("#daysc")
-    assert "₪216" in summary and "₪31" in summary  # 215.5 in total, 30.8 a day on average
-    assert rows.nth(1).inner_text().count("יום רביעי") == 1  # weekday of 2026-11-25
+    assert pressed(app, "2026-11-26")  # today is selected
+    assert app.p.inner_text(f'{pill("2026-11-25")} .wd') == "ד׳" and app.p.inner_text(f'{pill("2026-11-25")} .dn') == "25"  # Wednesday
+    assert app.p.inner_text(f'{pill("2026-11-26")} .wd') == "ה׳"
+    cls = lambda d: app.p.get_attribute(pill(d), "class")
+    for d in ("2026-11-26", "2026-11-25", "2026-11-23", "2026-11-22", "2026-11-01", "2026-10-31"):
+        assert "has" in cls(d).split(), d
+    for d in ("2026-11-24", "2026-11-21", "2026-11-20"):
+        assert "has" not in cls(d).split(), d  # no spending (the income on the 25th never marks a day)
+    assert app.p.inner_text(f'{pill("2026-11-01")} .mo').strip() and app.p.inner_text(f'{pill("2026-11-02")} .mo').strip() == ""  # month label on the 1st
+
+
+def test_future_days_are_dimmed_and_disabled(app):
+    seeded(app)
+    pills = app.p.locator(f"{STRIP} .dp")
+    last = pills.nth(pills.count() - 1).get_attribute("data-day")
+    assert last == "2026-12-03"  # a week ahead
+    for d in ("2026-11-27", "2026-12-03"):
+        assert app.p.is_disabled(pill(d))
+    assert not app.p.is_disabled(pill("2026-11-26"))
+
+
+def test_today_is_centered_on_open_and_older_days_are_reachable_by_swiping(app):
+    seeded(app)
+    b = strip_box(app)
+    assert b["sw"] > b["cw"] + 100  # a horizontal scroller, with more days than fit
+    assert abs((b["sel"]["l"] + b["sel"]["r"]) / 2 - (b["strip"]["l"] + b["strip"]["r"]) / 2) < b["sel"]["w"]
+    first = app.p.locator(f"{STRIP} .dp").first.get_attribute("data-day")
+    assert first == "2026-10-28"  # at least 30 days back
+    visible = lambda d: app.p.evaluate("d=>{const s=document.querySelector('#dstrip').getBoundingClientRect(),e=document.querySelector(`#dstrip [data-day=\"${d}\"]`).getBoundingClientRect();return e.left>=s.left-1&&e.right<=s.right+1}", d)
+    assert not visible(first)
+    top = app.p.evaluate("document.querySelector('#dstrip').getBoundingClientRect().top")
+    app.p.mouse.move(b["strip"]["l"] + b["strip"]["w"] / 2, top + b["strip"]["h"] / 2)
+    before = strip_box(app)["sl"]
+    app.p.mouse.wheel(400, 0)
+    app.p.wait_for_timeout(300)
+    after = strip_box(app)["sl"]
+    assert after != before  # swiping scrolls the strip
+    app.p.evaluate("document.querySelector('#dstrip').scrollLeft=0")  # far end of the strip: the oldest day (right edge in RTL)
+    assert visible(first)
+
+
+def test_strip_reaches_back_to_the_oldest_recorded_day(app):
+    seeded(app)
+    app.p.evaluate("()=>{(__kis.M['2026-08']=__kis.M['2026-08']||[]).push({id:'old',d:'2026-08-01',amt:9,t:'exp',m:'now',cat:'food',note:'',n:1,c:1,src:''})}")
+    app.tab("home"); app.tab("list"); app.p.wait_for_selector("#daysc")
+    assert app.p.locator(f"{STRIP} .dp").first.get_attribute("data-day") == "2026-08-01"
+    app.p.click(pill("2026-08-01"))  # scroll it into view first, like a user would
+    assert panel_total(app) == 9
+
+
+def test_tapping_a_day_shows_how_much_was_spent_that_day(app):
+    seeded(app)
+    assert panel_total(app) == 50 and app.p.locator("#dvday [data-tx]").count() == 2
+    before = strip_box(app)["sl"]
+    app.p.click(pill("2026-11-25"))
+    assert pressed(app, "2026-11-25") and not pressed(app, "2026-11-26")
+    assert panel_total(app) == 45.5 and "הכנסות" in app.p.inner_text("#dvday")
+    assert app.p.locator("#dvday [data-tx]").count() == 2  # the expense and the income are both listed
+    assert strip_box(app)["sl"] == before  # picking a day does not move the strip
+    assert "אתמול" in app.p.inner_text("#dvday")
+    app.p.click(pill("2026-11-24"))
+    assert panel_total(app) == 0 and "לא הוצאת כלום" in app.p.inner_text("#dvtot")
+    app.p.click(pill("2026-11-23"))
+    assert panel_total(app) == 100 and "לפני 3 ימים" in app.p.inner_text("#dvday")
+    app.p.click(pill("2026-11-01"))
+    assert panel_total(app) == 1800  # fixed bills count
+
+
+def test_selection_survives_leaving_and_returning_to_the_tab(app):
+    seeded(app)
+    app.p.click(pill("2026-11-23"))
+    app.tab("home"); app.tab("list")
+    assert pressed(app, "2026-11-23") and panel_total(app) == 100
 
 
 def test_adding_an_expense_for_yesterday_updates_yesterday(app):
@@ -54,14 +133,16 @@ def test_adding_an_expense_for_yesterday_updates_yesterday(app):
         app.p.click(f'.pad [data-k="{ch}"]')
     app.p.click('[data-d="2026-11-25"]'); app.p.click("#save"); app.p.wait_for_selector("#sheet", state="hidden")
     app.tab("list")
-    assert sums(app)[:2] == [0, 45]
+    assert "has" in app.p.get_attribute(pill("2026-11-25"), "class").split()
+    app.p.click(pill("2026-11-25"))
+    assert panel_total(app) == 45
 
 
 def test_installment_purchase_counts_in_full_on_the_day_it_was_made(app):
     app.open(); app.onboard()
     app.add("1200", "shop", installments=6)
     app.tab("list")
-    assert sums(app)[0] == 1200
+    assert panel_total(app) == 1200
 
 
 def test_strip_hidden_while_searching(app):
@@ -72,6 +153,35 @@ def test_strip_hidden_while_searching(app):
     assert app.p.is_visible("#daysc")
 
 
+def test_empty_app_selects_today_with_no_spending(app):
+    app.open(); app.onboard(); app.tab("list")
+    assert pressed(app, "2026-11-26") and panel_total(app) == 0 and "לא הוצאת כלום" in app.p.inner_text("#dvtot")
+    assert app.p.locator(f"{STRIP} .dp.has").count() == 0
+    open_cal(app)
+    assert total(app) == 0 and "לא הוצאת כלום" in app.p.inner_text("#caltot")
+
+
+def test_opening_card_charge_from_onboarding_is_not_a_day_of_spending(app):
+    app.open(); app.onboard(card_due="800")  # creates an 'opening' charge dated the 1st of the month
+    assert app.p.evaluate("Object.values(__kis.M).flat().some(t=>t.src==='opening')")
+    app.tab("list")
+    assert "has" not in app.p.get_attribute(pill("2026-11-01"), "class").split()
+    app.p.click(pill("2026-11-01"))
+    assert panel_total(app) == 0 and app.p.locator("#dvday [data-tx]").count() == 0
+    open_cal(app)
+    app.p.click('[data-cd="2026-11-01"]')
+    assert total(app) == 0 and app.p.locator("#calday [data-tx]").count() == 0
+    assert app.p.inner_text('[data-cd="2026-11-01"] span').strip() == ""
+
+
+def test_editing_an_expense_from_the_strip_panel(app):
+    seeded(app)
+    app.p.click(pill("2026-11-23"))
+    app.p.click("#dvday [data-tx]"); app.p.wait_for_selector("#del")
+    app.p.click("#del"); app.p.wait_for_selector("#sheet", state="hidden")
+    assert panel_total(app) == 0 and "has" not in app.p.get_attribute(pill("2026-11-23"), "class").split()
+
+
 # ---------- calendar ----------
 
 def test_calendar_shows_month_grid_with_daily_amounts(app):
@@ -80,7 +190,7 @@ def test_calendar_shows_month_grid_with_daily_amounts(app):
     assert "נובמבר 2026" in app.p.inner_text(".calh")
     assert app.p.locator("[data-cd]").count() == 30
     assert app.p.locator(".calg i").count() == 0  # 1 Nov 2026 is a Sunday: no leading blanks
-    assert app.p.get_attribute('[data-cd="2026-11-26"]', "aria-pressed") == "true"  # today is preselected
+    assert app.p.get_attribute('[data-cd="2026-11-26"]', "aria-pressed") == "true"  # starts on the day picked in the strip
     amount = lambda d: app.p.inner_text(f'[data-cd="{d}"] span').strip()
     assert amount("2026-11-26") == "50" and amount("2026-11-22") == "20" and amount("2026-11-24") == ""
     assert amount("2026-11-01") == "1.8K"
@@ -88,14 +198,12 @@ def test_calendar_shows_month_grid_with_daily_amounts(app):
     assert "סה\"כ בחודש" in app.p.inner_text("#calsum")
 
 
-def test_picking_a_day_shows_how_much_was_spent_that_day(app):
+def test_picking_a_day_in_the_calendar_shows_that_day(app):
     seeded(app)
     open_cal(app)
     assert total(app) == 50 and app.p.locator("#calday [data-tx]").count() == 2
     app.p.click('[data-cd="2026-11-25"]')
     assert total(app) == 45.5 and "הכנסות" in app.p.inner_text("#calday")
-    assert app.p.locator("#calday [data-tx]").count() == 2  # the expense and the income are both listed
-    assert app.p.get_attribute('[data-cd="2026-11-25"]', "aria-pressed") == "true"
     app.p.click('[data-cd="2026-11-24"]')
     assert total(app) == 0 and "לא הוצאת כלום" in app.p.inner_text("#caltot")
     assert app.p.locator("#calday [data-tx]").count() == 0
@@ -103,11 +211,14 @@ def test_picking_a_day_shows_how_much_was_spent_that_day(app):
     assert total(app) == 1800
 
 
-def test_tapping_a_day_in_the_strip_opens_the_calendar_on_it(app):
+def test_calendar_opens_on_the_picked_day_and_keeps_the_strip_in_sync(app):
     seeded(app)
-    open_cal(app, "2026-11-23")
-    assert app.p.get_attribute('[data-cd="2026-11-23"]', "aria-pressed") == "true"
-    assert total(app) == 100 and "לפני 3 ימים" in app.p.inner_text("#calday")
+    app.p.click(pill("2026-11-23"))
+    open_cal(app)
+    assert app.p.get_attribute('[data-cd="2026-11-23"]', "aria-pressed") == "true" and total(app) == 100
+    app.p.click('[data-cd="2026-11-22"]')
+    app.p.click("#sheet [data-close]"); app.p.wait_for_selector("#sheet", state="hidden")
+    assert pressed(app, "2026-11-22") and not pressed(app, "2026-11-23") and panel_total(app) == 20
 
 
 def test_calendar_month_navigation(app):
@@ -128,21 +239,14 @@ def test_calendar_month_navigation(app):
     assert app.p.get_attribute('[data-cd="2026-11-26"]', "aria-pressed") == "true"  # clamped back to today
 
 
-def test_editing_an_expense_from_the_day_panel(app):
-    seeded(app)
-    open_cal(app, "2026-11-23")
-    app.p.click("#calday [data-tx]"); app.p.wait_for_selector("#del")
-    app.p.click("#del"); app.p.wait_for_selector("#sheet", state="hidden")
-    assert sums(app)[3] == 0
-
-
 def test_browsing_never_changes_the_data(app):
     seeded(app)
     before = app.state()
+    for d in ("2026-11-25", "2026-11-24", "2026-11-01"):
+        app.p.click(pill(d))
+    app.p.evaluate("document.querySelector('#dstrip').scrollLeft=0")
     open_cal(app)
-    for d in ("2026-11-25", "2026-11-24"):
-        app.p.click(f'[data-cd="{d}"]')
-    app.p.click('[data-cn="-1"]'); app.p.click('[data-cn="1"]')
+    app.p.click('[data-cd="2026-11-23"]'); app.p.click('[data-cn="-1"]'); app.p.click('[data-cn="1"]')
     app.p.click("#sheet [data-close]"); app.p.wait_for_selector("#sheet", state="hidden")
     assert app.state() == before
 
@@ -150,23 +254,7 @@ def test_browsing_never_changes_the_data(app):
 def test_day_views_are_at_least_44px_tall(app):
     seeded(app)
     h = lambda sel: app.p.evaluate("s=>[...document.querySelectorAll(s)].map(e=>e.getBoundingClientRect().height)", sel)
-    assert min(h('[data-a="cal"], [data-day]')) >= 44
+    assert min(h('[data-a="cal"]')) >= 44
+    assert min(h("#dstrip .dp:not(:disabled)")) >= 44
     open_cal(app)
     assert min(h("#sheet [data-cd], #sheet [data-cn], #sheet .x")) >= 44
-
-
-def test_empty_app_shows_zero_days_and_calendar_works(app):
-    app.open(); app.onboard(); app.tab("list")
-    assert sums(app) == [0] * 7
-    open_cal(app)
-    assert total(app) == 0 and "לא הוצאת כלום" in app.p.inner_text("#caltot")
-
-
-def test_opening_card_charge_from_onboarding_is_not_a_day_of_spending(app):
-    app.open(); app.onboard(card_due="800")  # creates an 'opening' charge dated the 1st of the month
-    assert app.p.evaluate("Object.values(__kis.M).flat().some(t=>t.src==='opening')")
-    app.tab("list")
-    open_cal(app, "2026-11-26")
-    app.p.click('[data-cd="2026-11-01"]')
-    assert total(app) == 0 and app.p.locator("#calday [data-tx]").count() == 0
-    assert app.p.inner_text('[data-cd="2026-11-01"] span').strip() == ""

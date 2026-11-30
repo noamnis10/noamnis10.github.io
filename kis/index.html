@@ -136,6 +136,14 @@ textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
 .cd.today{border-color:var(--mute)}.cd.sel{border-color:var(--accent);font-weight:700}.cd:disabled{opacity:.3}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.calh b{font-size:18px}
 .big2{font-size:28px;font-weight:700;margin:2px 0 6px}
+.dstrip{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 2px 10px;margin:2px -4px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dstrip::-webkit-scrollbar{display:none}
+.dp{flex:none;width:48px;min-height:96px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:2px solid transparent;color:var(--ink)}
+.dp .mo{font-size:10px;color:var(--mute);min-height:13px;line-height:13px}.dp .wd{font-size:14px;color:var(--mute)}.dp .dn{font-size:22px;font-weight:700;line-height:1.1}
+.dp .dt{display:block;width:7px;height:7px;border-radius:50%;background:transparent;margin-top:2px}
+.dp.has .dt{background:#e8a33b}.dp.today{border-color:var(--line)}
+.dp.sel{border-color:var(--ink);background:var(--card2)}.dp.sel .dt{background:var(--ink)}.dp:disabled{opacity:.3}
+.dpn{border-top:1px solid var(--line);padding-top:10px}
 .cmp{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px 10px;align-items:center}
 .cmp .k{font-size:14px;color:var(--mute)}.cmp .hd{font-size:13px;color:var(--mute);font-weight:500}
 .cmp .v{font-size:19px;font-weight:700}.cmp .v .h{font-size:12px;font-weight:400;color:var(--red);margin-top:2px}
@@ -457,15 +465,39 @@ function drawRun(c,opt){ // opt: {sel, base}: base = the 'before' result, drawn 
 // "spent" on a day = full price of the expenses dated that day (card, installments and fixed bills included).
 // The 'opening' card charge from onboarding is not spending on any day, so it is left out.
 const spendOn=t=>t.t==='exp'&&t.src!=='opening';
-const dayExp=d=>r2(allTx().filter(t=>t.d===d&&spendOn(t)).reduce((a,t)=>a+t.amt,0));
 const relDay=(d,T)=>{const n=diffD(d,T);return n===0?'היום':n===1?'אתמול':n===2?'שלשום':'לפני '+n+' ימים'};
+const WD=['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
+let daySel=null,daySelT=null;   // day picked in the strip (reset to today on a new day)
+function dayPanel(sel,id,cls){  // total + transactions of one day; shared by the strip and the calendar
+ const T=todayS(),dtx=allTx().filter(t=>t.d===sel&&t.src!=='opening').sort((a,b)=>(b.c||0)-(a.c||0));
+ const exp=r2(dtx.filter(t=>t.t==='exp').reduce((a,t)=>a+t.amt,0)),inc=r2(dtx.filter(t=>t.t==='inc').reduce((a,t)=>a+t.amt,0));
+ return '<div class="'+cls+'" id="'+id+'day"><h3>'+dlong(sel)+'<small>'+relDay(sel,T)+'</small></h3>'
+  +'<div class="big2" id="'+id+'tot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</div>'+(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')
+  +dtx.map(txRow).join('')+'</div>';
+}
+function stripHtml(sel){  // oldest day first = rightmost in RTL, so swiping right goes back in time; a week ahead is dimmed
+ const T=todayS(),txs=allTx(),by={};for(const t of txs)if(spendOn(t))by[t.d]=1;
+ const first=txs.map(t=>t.d).sort()[0]||T;let from=first<addD(T,-29)?first:addD(T,-29);if(diffD(from,T)>730)from=addD(T,-730);
+ let h='';
+ for(let d=from;d<=addD(T,7);d=addD(d,1)){
+  const dt=pd(d);
+  h+='<button class="dp'+(d===sel?' sel':'')+(d===T?' today':'')+(by[d]?' has':'')+'" data-day="'+d+'"'+(d>T?' disabled':'')+' aria-pressed="'+(d===sel)+'" aria-label="'+esc(dlong(d)+(by[d]?', יש הוצאות':''))+'">'
+   +'<span class="mo">'+(dt.getDate()===1?esc(dt.toLocaleDateString('he-IL',{month:'short'})):'')+'</span><span class="wd">'+WD[dt.getDay()]+'</span><b class="dn">'+dt.getDate()+'</b><i class="dt"></i></button>';
+ }
+ return h;
+}
 function daysCard(){
- const T=todayS(),days=Array.from({length:7},(_,i)=>addD(T,-i)),sums=days.map(dayExp),max=Math.max(...sums),tot=sums.reduce((a,b)=>a+b,0);
+ const T=todayS();if(!daySel||daySelT!==T||daySel>T){daySel=T;daySelT=T}
  return '<div class="card" id="daysc"><h3>הוצאות לפי יום<button class="btn g" data-a="cal">'+icon('cal')+'לוח שנה</button></h3>'
-  +'<p class="note" style="margin:-4px 0 4px">7 הימים האחרונים: '+money(tot)+' · בממוצע '+money(tot/7)+' ליום</p>'
-  +days.map((d,i)=>'<button class="row" style="width:100%;text-align:start" data-day="'+d+'"><div class="t"><b>'+relDay(d,T)+'</b><span>'+dlong(d)+'</span>'
-   +'<div class="bar" style="margin:6px 0 0;height:5px"><i style="width:'+(max?Math.round(sums[i]/max*100):0)+'%;opacity:.6"></i></div></div>'
-   +'<div class="amt" data-sum="'+sums[i]+'" style="'+(sums[i]?'':'color:var(--mute)')+'">'+money(sums[i],1)+'</div></button>').join('')+'</div>';
+  +'<div class="dstrip" id="dstrip" role="group" aria-label="בחירת יום. אפשר להחליק לימים קודמים">'+stripHtml(daySel)+'</div>'
+  +'<div id="dvbox">'+dayPanel(daySel,'dv','dpn')+'</div></div>';
+}
+function centerStrip(){const p=document.querySelector('#dstrip .dp.sel');if(p)p.scrollIntoView({inline:'center',block:'nearest'})}
+function selectDay(d,center){
+ daySel=d;daySelT=todayS();
+ document.querySelectorAll('#dstrip .dp').forEach(b=>{const on=b.dataset.day===d;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)});
+ const box=$('#dvbox');if(box)box.innerHTML=dayPanel(d,'dv','dpn');
+ if(center)centerStrip();
 }
 function openCal(sel0){
  const T=todayS();let sel=sel0&&sel0<=T?sel0:T;
@@ -479,20 +511,17 @@ function openCal(sel0){
   for(let d=1;d<=n;d++){const k=ym+'-'+pad2(d),a=by[k]||0;
    cells+='<button class="cd'+(k===sel?' sel':'')+(k===T?' today':'')+'" data-cd="'+k+'"'+(k>T?' disabled':'')+' aria-pressed="'+(k===sel)+'" aria-label="'+esc(dlong(k)+(a?', הוצאת '+plain(a):''))+'"'
     +(a?' style="background:color-mix(in srgb,var(--bad) '+Math.round(15+a/max*55)+'%,var(--card))"':'')+'><b>'+d+'</b><span class="n">'+(a?cmp(a):'')+'</span></button>'}
-  const dtx=allTx().filter(t=>t.d===sel&&t.src!=='opening').sort((a,b)=>(b.c||0)-(a.c||0)),exp=r2(dtx.filter(t=>t.t==='exp').reduce((a,t)=>a+t.amt,0)),inc=r2(dtx.filter(t=>t.t==='inc').reduce((a,t)=>a+t.amt,0));
   return head('לוח שנה')
    +'<div class="calh"><button class="x" data-cn="-1" aria-label="חודש קודם">'+icon('back')+'</button><b>'+esc(new Date(y,m,1).toLocaleDateString('he-IL',{month:'long',year:'numeric'}))+'</b>'
    +'<button class="x" data-cn="1" aria-label="חודש הבא"'+(ym>=mk(T)?' disabled style="opacity:.3"':'')+'><svg class="i" style="transform:scaleX(-1)"><use href="#i-back"/></svg></button></div>'
    +'<p class="note" id="calsum" style="margin:0 0 4px;text-align:center">סה"כ בחודש '+money(tot)+' · בממוצע '+money(tot/elapsed)+' ליום</p>'
    +'<div class="calg" role="group" aria-label="ימי החודש">'+['א','ב','ג','ד','ה','ו','ש'].map(w=>'<div class="wd">'+w+'</div>').join('')+cells+'</div>'
-   +'<div class="card" id="calday"><h3>'+dlong(sel)+'<small>'+relDay(sel,T)+'</small></h3>'
-   +'<div class="big2" id="caltot" data-total="'+exp+'">'+(exp?'הוצאת '+money(exp,1):'לא הוצאת כלום')+'</div>'+(inc?'<p class="note" style="margin:0 0 6px">הכנסות: +'+money(inc,1)+'</p>':'')
-   +dtx.map(txRow).join('')+'</div>';
+   +dayPanel(sel,'cal','card');
  };
  const wire=sh=>{
   const rer=()=>{const top=sh.scrollTop;sh.innerHTML='<div class="grab"></div>'+body();sh.scrollTop=top;sh.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);wire(sh)};
-  sh.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>{sel=b.dataset.cd;rer()});
-  sh.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{let d=addM(sel,+b.dataset.cn);if(d>T)d=T;sel=d;rer()});
+  sh.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>{sel=b.dataset.cd;selectDay(sel,true);rer()});
+  sh.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{let d=addM(sel,+b.dataset.cn);if(d>T)d=T;sel=d;selectDay(sel,true);rer()});
  };
  openSheet(body(),wire);
 }
@@ -504,7 +533,7 @@ function renderList(){
  const cur=mk(todayS());if(!listMonth||(!months.includes(listMonth)&&listMonth!==cur))listMonth=months[0]||cur;
  let h='<h2 class="sec">תנועות</h2>'+daysCard()+'<input class="inp search" id="q" type="search" enterkeyhint="search" placeholder="חיפוש: קפה, 45, סופר" value="'+esc(q)+'" aria-label="חיפוש">';
  h+='<div class="opts" id="mos" role="group" aria-label="חודש">'+(months.length?months:[cur]).slice(0,12).map(m=>'<button class="chip" data-mo="'+m+'" aria-pressed="'+(m===listMonth)+'">'+pd(m+'-01').toLocaleDateString('he-IL',{month:'long',year:'2-digit'})+'</button>').join('')+'</div><div id="lres"></div>';
- $('#app').innerHTML=h;
+ $('#app').innerHTML=h;centerStrip();
  const qi=$('#q');qi.oninput=()=>{q=qi.value;listRes()};
  listRes();
 }
@@ -922,8 +951,8 @@ document.addEventListener('click',e=>{
  if(a&&a.startsWith('add-'))return editItem(a.slice(4));
  if(t.dataset.ed)return editItem(t.dataset.ed,t.dataset.id);
  if(t.dataset.set)return editSetting(t.dataset.set);
- if(a==='cal')return openCal();
- if(t.dataset.day)return openCal(t.dataset.day);
+ if(a==='cal')return openCal(daySel);
+ if(t.dataset.day)return selectDay(t.dataset.day);
  if(t.dataset.tx){const x=allTx().find(y=>y.id===t.dataset.tx);if(x)openAdd(x);return}
  if(t.dataset.mo){listMonth=t.dataset.mo;document.querySelectorAll('[data-mo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mo===listMonth));return listRes()}
  if(a==='bkf')return backupFile();if(a==='hideinst'){S.hideInstall=1;touch(['settings']);return render()}
