@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c0e0d" media="(prefers-color-scheme: dark)">
 <title>כיס</title>
@@ -33,7 +33,7 @@
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
+html,body{margin:0;background:var(--bg);color:var(--ink);touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font:16px/1.5 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(92px + var(--sb))}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -127,7 +127,7 @@ label.f>span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
 .ob h1{font-size:34px;line-height:1.08;margin:8px 0 10px;text-wrap:balance}
 .ob p{color:var(--mute);margin:0 0 20px}
 .steps{display:flex;gap:6px;margin-bottom:18px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}.steps i.on{background:var(--accent)}
-textarea.inp{min-height:110px;padding:12px;font-size:14px;resize:vertical}
+textarea.inp{min-height:110px;padding:12px;font-size:16px;resize:vertical}
 .hide{display:none!important}
 .calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}
 .calg .wd{text-align:center;font-size:12px;color:var(--mute)}
@@ -679,7 +679,7 @@ function openAdd(edit){
    +(order.length>8?'<div class="opts">'+order.slice(8).map(id=>'<button class="chip" data-cat="'+id+'" aria-pressed="'+(st.cat===id)+'">'+CAT[id].n+'</button>').join('')+'</div>':'')
    +'<div class="seg" role="group" aria-label="אמצעי תשלום"><button data-m="card" aria-pressed="'+(st.m==='card')+'">כרטיס אשראי</button><button data-m="now" aria-pressed="'+(st.m==='now')+'">ביט · מזומן · דביט</button></div>'
    +(st.m==='card'?'<div class="stepper" style="margin-bottom:12px"><span style="flex:1;color:var(--mute);font-size:14px">תשלומים</span><button data-n="-1" aria-label="פחות">−</button><b class="n" style="min-width:28px;text-align:center">'+st.n+'</b><button data-n="1" aria-label="יותר">+</button></div>':''):'')
-  +'<div class="opts" role="group" aria-label="תאריך"><button class="chip" data-d="'+T+'" aria-pressed="'+(st.d===T)+'">היום</button><button class="chip" data-d="'+addD(T,-1)+'" aria-pressed="'+(st.d===addD(T,-1))+'">אתמול</button><label class="chip" aria-pressed="'+(st.d!==T&&st.d!==addD(T,-1))+'">'+(st.d!==T&&st.d!==addD(T,-1)?dfmt(st.d):'תאריך אחר')+'<input type="date" id="dd" value="'+st.d+'" max="'+addD(T,0)+'" style="width:0;height:0;opacity:0;position:absolute"></label></div>'
+  +'<div class="opts" role="group" aria-label="תאריך"><button class="chip" data-d="'+T+'" aria-pressed="'+(st.d===T)+'">היום</button><button class="chip" data-d="'+addD(T,-1)+'" aria-pressed="'+(st.d===addD(T,-1))+'">אתמול</button><label class="chip" aria-pressed="'+(st.d!==T&&st.d!==addD(T,-1))+'">'+(st.d!==T&&st.d!==addD(T,-1)?dfmt(st.d):'תאריך אחר')+'<input type="date" id="dd" value="'+st.d+'" max="'+addD(T,0)+'" style="width:0;height:0;opacity:0;position:absolute;font-size:16px"></label></div>'
   +'<label class="f"><span>הערה (לא חובה)</span><input class="inp" id="nt" value="'+esc(st.note)+'" placeholder="'+(isE?'קפה עם נועה':'מלגה')+'" maxlength="60"></label>'
   +(e?'<button class="btn g full" id="del" style="margin-bottom:8px;color:var(--red)">מחיקה</button>':'')
   +'<div class="sticky" style="display:flex;gap:8px">'+(isE&&!e?'<button class="btn g" id="whatif" style="min-height:54px;font-size:17px">מה אם?</button>':'')+'<button class="btn" id="save" style="flex:1;min-height:54px;font-size:17px">'+(e?'שמירת שינויים':'שמירה')+'</button></div>';
@@ -998,6 +998,8 @@ document.addEventListener('click',e=>{
  if(a==='bk')return backup();if(a==='rs')return restore();if(a==='wipe')return wipe();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.setup&&mode!=='init'){housekeep();render()}});
+/* no pinch zoom: Safari ignores user-scalable=no, so cancel its gesture events too (double-tap zoom is off via touch-action) */
+['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 window.__kis={get S(){return S},get M(){return M},compute,whatIf,get mode(){return mode}};
 connect();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});

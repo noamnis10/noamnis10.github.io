@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` (שורש) | עמוד הבית של האתר, רשימת האפליקציות |
 | `kis/index.html` | **כל האפליקציה בקובץ אחד**: CSS, HTML, ואז סקריפט אחד (`<script>{ ... }</script>`) עם עזרים, מצב, מנוע חישוב, ממשק, ייבוא, גיבוי ו-onboarding |
-| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.3.2`) |
+| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.3.3`) |
 | `kis/manifest.json`, `kis/icons/` | התקנה למסך הבית |
 | `kis/lib/xlsx.min.js` | SheetJS 0.18.5, נטען עצלות רק בייבוא קובץ |
 | `tests/` | בדיקות Playwright (pytest) מקצה לקצה. `conftest.py` מכיל שרת מקומי ו-page-object בשם `App` |
@@ -24,7 +24,7 @@
 python3 -m http.server 8000          # http://localhost:8000/kis/
 pip install -r tests/requirements.txt
 python -m playwright install chromium
-python -m pytest tests -q            # כ-45 בדיקות, כדקה
+python -m pytest tests -q            # כ-60 בדיקות, כדקה
 ```
 
 - אם יש Chromium מותקן מראש, אפשר `CHROME_PATH=/path/to/chromium` (ה-fixture קורא את המשתנה).
@@ -69,6 +69,7 @@ tx: {id, d:'YYYY-MM-DD', amt(>0), t:'exp'|'inc', m:'card'|'now', cat, note, n(ת
 - כספים: `r2()` מעגל לאגורות. תאריכים הם מחרוזות `YYYY-MM-DD` (השוואה מילונית תקינה), וחשבון ימים דרך `diffD` ב-UTC.
 - כל שינוי מצב עובר דרך `withUndo(msg, fn)`: מצלם `S` ו-`M`, מריץ, שומר (`touch`), מצייר ומציג ביטול. `touch(keys)` מתעלם מהארגומנט ושומר הכול (שריד).
 - מחרוזות מהמשתמש נכנסות ל-HTML דרך `esc()` בלבד.
+- **זום מבוטל במכוון** (בקשת הבעלים): `maximum-scale=1,user-scalable=no` ב-viewport, `touch-action:pan-x pan-y` על `html`/`body` (מאפשר גלילה והחלקה בלבד), וביטול `gesturestart/change/end` (ספארי מתעלם מ-`user-scalable=no`). **כל שדה טופס חייב להיות 16px לפחות**, אחרת iOS מקפיץ זום בפוקוס (כולל שדות נסתרים כמו `#dd`). בדיקות: `tests/test_nozoom.py`. המחיר: מי שזקוק להגדלה בגלל ראייה לא יכול להשתמש בה (WCAG 1.4.4), ולכן אל תקטינו טקסט מתחת לגדלים הנוכחיים.
 
 ### הוצאות לפי יום (`daysCard`, `stripHtml`, `dayPanel`, `selectDay`, `openCal`, `txRow`)
 - הסכום ליום = מחיר מלא של הוצאות (`spendOn(t)`: `t:'exp'` ולא `src:'opening'`), בלי קשר לאשראי או לתשלומים. זה שונה במכוון מ"הוצאת היום" של `compute()` (ראו `docs/kis-calculations.md`).
