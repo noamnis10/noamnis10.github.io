@@ -56,7 +56,7 @@ class App:
     def open(self, when=TODAY):
         self.p.clock.install(time=when)
         self.p.goto(self.url)
-        self.p.wait_for_selector("#app h1, .hero")
+        self.p.wait_for_selector("#app h1, #dstrip")
 
     def onboard(self, balance="2000", card_due="800", income=("מלגה", "3000", "2026-12-16"), cushion="300"):
         p = self.p
@@ -67,7 +67,7 @@ class App:
         else:
             p.click("#skip")
         p.click(f'[data-cu="{cushion}"]'); p.click("#on")
-        p.wait_for_selector(".hero")
+        p.wait_for_selector("#dstrip")
 
     def add(self, amount, cat="food", method=None, installments=1, note=None):
         p = self.p

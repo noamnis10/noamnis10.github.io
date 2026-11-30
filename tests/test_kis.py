@@ -42,10 +42,10 @@ def test_data_survives_reload_and_localstorage_loss(app):
     app.open(); app.onboard(); app.add("25"); app.add("40", method="now")
     before = app.state()
     app.p.wait_for_timeout(500)
-    app.p.reload(); app.p.wait_for_selector(".hero")
+    app.p.reload(); app.p.wait_for_selector("#dstrip")
     assert app.state() == before
     app.p.evaluate("localStorage.clear()")
-    app.p.reload(); app.p.wait_for_selector(".hero")
+    app.p.reload(); app.p.wait_for_selector("#dstrip")
     assert app.state() == before  # recovered from IndexedDB
 
 
@@ -57,9 +57,9 @@ def test_monthly_bill_posts_once_and_respects_delete(app):
     app.p.wait_for_timeout(400)
     count = "Object.values(__kis.M).flat().filter(t=>(t.src||'').startsWith('bill:')).length"
     app.p.clock.set_system_time(datetime.datetime(2026, 12, 3, 9, 0))
-    app.p.reload(); app.p.wait_for_selector(".hero")
+    app.p.reload(); app.p.wait_for_selector("#dstrip")
     assert app.p.evaluate(count) == 1 and app.calc()["bal"] == 200
-    app.p.reload(); app.p.wait_for_selector(".hero")
+    app.p.reload(); app.p.wait_for_selector("#dstrip")
     assert app.p.evaluate(count) == 1
 
 
@@ -94,5 +94,5 @@ def test_works_offline_after_first_visit(app, ctx):
     app.open(); app.onboard()
     app.p.wait_for_function("navigator.serviceWorker.controller || (location.reload(), false)", timeout=10000)
     ctx.set_offline(True)
-    app.p.reload(); app.p.wait_for_selector(".hero")
+    app.p.reload(); app.p.wait_for_selector("#dstrip")
     ctx.set_offline(False)
