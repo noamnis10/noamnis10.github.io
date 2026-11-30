@@ -22,7 +22,7 @@ def test_safari_pinch_gesture_events_are_cancelled(app):
 
 
 def test_scrolling_and_the_day_strip_still_work(app):
-    app.open(); app.onboard(); app.tab("list")
+    app.open(); app.onboard(); app.tab("home")
     assert app.p.evaluate("document.querySelector('#dstrip').scrollWidth > document.querySelector('#dstrip').clientWidth")
     app.p.evaluate("document.querySelector('#dstrip').scrollLeft=0")  # horizontal panning is unaffected
     app.p.evaluate("window.scrollTo(0,200)")

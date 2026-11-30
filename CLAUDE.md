@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` (שורש) | עמוד הבית של האתר, רשימת האפליקציות |
 | `kis/index.html` | **כל האפליקציה בקובץ אחד**: CSS, HTML, ואז סקריפט אחד (`<script>{ ... }</script>`) עם עזרים, מצב, מנוע חישוב, ממשק, ייבוא, גיבוי ו-onboarding |
-| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.3.3`) |
+| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.4.1`) |
 | `kis/manifest.json`, `kis/icons/` | התקנה למסך הבית |
 | `kis/lib/xlsx.min.js` | SheetJS 0.18.5, נטען עצלות רק בייבוא קובץ |
 | `tests/` | בדיקות Playwright (pytest) מקצה לקצה. `conftest.py` מכיל שרת מקומי ו-page-object בשם `App` |
@@ -24,7 +24,7 @@
 python3 -m http.server 8000          # http://localhost:8000/kis/
 pip install -r tests/requirements.txt
 python -m playwright install chromium
-python -m pytest tests -q            # כ-60 בדיקות, כדקה
+python -m pytest tests -q            # כ-70 בדיקות, כשתי דקות
 ```
 
 - אם יש Chromium מותקן מראש, אפשר `CHROME_PATH=/path/to/chromium` (ה-fixture קורא את המשתנה).
@@ -53,7 +53,7 @@ debts:    [{id, who, dir:'owe'|'owed', amt, note}]
 log:      [{at, diff}]    // היסטוריית בדיקות שבועיות, עד 20
 skip:     [txId]          // חיובים קבועים שנמחקו ידנית ולא יירשמו שוב, עד 200
 recent:   [catId]         // קטגוריות אחרונות לסדר המהיר, עד 6
-hideInstall?, lastBackup?(ms)
+hideInstall?(שריד מגרסה ישנה שהציגה הסבר התקנה, כבר לא בשימוש, נשאר בנתונים הקיימים), lastBackup?(ms)
 ```
 
 ### M: תנועות לפי חודש
@@ -73,9 +73,10 @@ tx: {id, d:'YYYY-MM-DD', amt(>0), t:'exp'|'inc', m:'card'|'now', cat, note, n(ת
 
 ### הוצאות לפי יום (`daysCard`, `stripHtml`, `dayPanel`, `selectDay`, `openCal`, `txRow`)
 - הסכום ליום = מחיר מלא של הוצאות (`spendOn(t)`: `t:'exp'` ולא `src:'opening'`), בלי קשר לאשראי או לתשלומים. זה שונה במכוון מ"הוצאת היום" של `compute()` (ראו `docs/kis-calculations.md`).
-- `daysCard()` מצייר בלשונית "תנועות" (נסתר בזמן חיפוש) סרגל ימים אופקי (`stripHtml`: `overflow-x:auto`, היום הישן ביותר ראשון כך שב-RTL מחליקים ימינה אחורה בזמן, מהיום הראשון עם תנועה או 30 יום אחורה, עד 730, ועוד שבוע עתידי עמום) ומתחתיו `dayPanel` של היום הנבחר, שמצייר כרטיס (`.tc`). ביום הנוכחי בסרגל (`allow=true`) זה `todayCard`: אותו `compute()` של ה-hero בבית (`safe`, `daily`, `spentToday`, `st`), טבעת התקדמות (SVG, `--sc` לפי המצב, מונפשת ב-`ringin` ומכובדת ב-reduced-motion), `deltaHtml` (השוואה ליום שלפני) ו-`todayMsg` (משפט לפי `st`), בלי חישוב חדש. בימים קודמים ובלוח השנה זה אותו כרטיס בלי טבעת (`.tc.past`). ה-id `…tot` נשאר על הרכיב עם `data-total`. `daySel` נשמר בין הצגות וחוזר להיום ביום חדש. `selectDay(d,center)` מעדכן סימון ופאנל בלי לצייר מחדש את הסרגל (כדי לא לאבד את מיקום ההחלקה). `openCal(day)` פותח לוח שנה שמסנכרן את `daySel`, וחוזר ומצייר את עצמו (`rer`). אין שמירה ואין שינוי נתונים.
+- `daysCard(c)` מצייר **בראש מסך הבית** (`renderHome`, הרכיב הראשון ב-`#app`, מקבל את תוצאת `compute()` שכבר חושבה) כותרת (`#dvhead`: תאריך ויום יחסי, וכפתור לוח שנה) וסרגל ימים אופקי (`stripHtml`: `overflow-x:auto`, היום הישן ביותר ראשון כך שב-RTL מחליקים ימינה אחורה בזמן, מהיום הראשון עם תנועה או 30 יום אחורה, עד 730, ועוד שבוע עתידי עמום) ומתחתיו `dayPanel` של היום הנבחר, שמצייר כרטיס (`.tc`). ביום הנוכחי (`allow` = תוצאת `compute`) זה `todayCard`: אותו `compute()` של ה-hero בבית (`safe`, `daily`, `spentToday`, `st`), טבעת התקדמות (SVG, `--sc` לפי המצב, מונפשת ב-`ringin` ומכובדת ב-reduced-motion), `deltaHtml` (השוואה ליום שלפני) ו-`todayMsg` (משפט לפי `st`), ושורת נתונים `.tc-stats` (תקציב יומי, `#dvtot` הוצאת היום, `#dvfree` פנוי או חסר עד תאריך ההכנסה), בלי חישוב חדש. בימים קודמים ובלוח השנה זה אותו כרטיס בלי טבעת (`.tc.past`). ה-id `…tot` נשאר על הרכיב עם `data-total`. `daySel` נשמר בין הצגות וחוזר להיום ביום חדש. `selectDay(d,center)` מעדכן סימון ופאנל בלי לצייר מחדש את הסרגל (כדי לא לאבד את מיקום ההחלקה). `openCal(day)` פותח לוח שנה שמסנכרן את `daySel`, וחוזר ומצייר את עצמו (`rer`). אין שמירה ואין שינוי נתונים.
 - `txRow(t)` הוא שורת תנועה משותפת לרשימה ולפאנל היום. אל תשכפלו אותה.
-- בדיקות: `tests/test_days.py`.
+- סדר מסך הבית: כרטיס היום, התראות, `.duo` (הכסף מספיק עד, בחשבון), גרף היתרה (`#fig`), בשבועיים הקרובים, השבוע במשפט, מה נשמר בצד (ובמצב `bad` כרטיס "איפה לקצץ" אחרי הגרף). אין עוד `.hero`; סימון הטעינה של מסך הבית בבדיקות הוא `#dstrip`. לשונית "תנועות" היא רשימה וחיפוש בלבד.
+- בדיקות: `tests/test_days.py`, `tests/test_home.py`.
 
 ### סימולטור "מה אם?" (`whatIf`, `simHtml`, `simLine`)
 - `whatIf([null|tx, ...])` מחליף זמנית את `S` ו-`M` בעותק (`clone`), מריץ `compute()` לכל וריאנט (דוחף את ההוצאה לעותק ושולף אותה), ומחזיר את `S` ו-`M` המקוריים ב-`finally`. אין בו `touch`/`lsSave`, ולכן אי אפשר שישמור משהו. **אין לשכפל את לוגיקת החישוב:** כל מספר במסך מגיע מ-`compute()`, והנגזרת היחידה היא `fwd(c)` (תקציב יומי להמשך = `avail/daysLeft`).
