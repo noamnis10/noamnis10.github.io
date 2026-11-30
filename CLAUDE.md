@@ -8,7 +8,7 @@
 |---|---|
 | `index.html` (שורש) | עמוד הבית של האתר, רשימת האפליקציות |
 | `kis/index.html` | **כל האפליקציה בקובץ אחד**: CSS, HTML, ואז סקריפט אחד (`<script>{ ... }</script>`) עם עזרים, מצב, מנוע חישוב, ממשק, ייבוא, גיבוי ו-onboarding |
-| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.4.0`) |
+| `kis/sw.js` | Service Worker. גרסת המטמון במשתנה `C` (כרגע `kis-v1.4.1`) |
 | `kis/manifest.json`, `kis/icons/` | התקנה למסך הבית |
 | `kis/lib/xlsx.min.js` | SheetJS 0.18.5, נטען עצלות רק בייבוא קובץ |
 | `tests/` | בדיקות Playwright (pytest) מקצה לקצה. `conftest.py` מכיל שרת מקומי ו-page-object בשם `App` |
@@ -53,7 +53,7 @@ debts:    [{id, who, dir:'owe'|'owed', amt, note}]
 log:      [{at, diff}]    // היסטוריית בדיקות שבועיות, עד 20
 skip:     [txId]          // חיובים קבועים שנמחקו ידנית ולא יירשמו שוב, עד 200
 recent:   [catId]         // קטגוריות אחרונות לסדר המהיר, עד 6
-hideInstall?, lastBackup?(ms)
+hideInstall?(שריד מגרסה ישנה שהציגה הסבר התקנה, כבר לא בשימוש, נשאר בנתונים הקיימים), lastBackup?(ms)
 ```
 
 ### M: תנועות לפי חודש

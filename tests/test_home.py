@@ -95,3 +95,13 @@ def test_transaction_rows_do_not_repeat_the_category(app):
     assert by_title["אוכל בחוץ"] == "ירד מיד"  # no note: the category is the title, the payment is the subtitle
     assert by_title["תחבורה"].startswith("יחויב")  # card purchase: when it is charged
     assert by_title["קפה עם נועה"] == "אוכל בחוץ · ירד מיד"  # with a note: the category moves to the subtitle
+
+
+def test_no_install_instructions_in_the_app(app):
+    app.open(); app.onboard()
+    text = app.p.inner_text("#app")
+    assert "להתקנה" not in text and "הוסף למסך הבית" not in text and "כפתור השיתוף" not in text
+    assert app.p.locator('[data-a="hideinst"]').count() == 0 and app.p.locator(".alert").count() == 0
+    # data saved by older versions (which stored that the hint was dismissed) loads and stays untouched
+    app.p.evaluate("()=>{__kis.S.hideInstall=1}"); app.tab("more"); app.tab("home")
+    assert app.p.evaluate("__kis.S.hideInstall") == 1 and "להתקנה" not in app.p.inner_text("#app")

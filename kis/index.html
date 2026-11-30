@@ -383,8 +383,6 @@ function renderHome(){
  let html=daysCard(c);
  // alerts
  const al=[];
- const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
- if(!standalone&&!S.hideInstall)al.push('<div class="alert g"><div class="t"><b>להתקנה כאפליקציה</b><br>בספארי: כפתור השיתוף ← "הוסף למסך הבית". אחרי זה פותחים רק מהאייקון.</div><button class="btn s" data-a="hideinst">הבנתי</button></div>');
  const firstTx=allTx().map(t=>t.c||0).filter(Boolean).sort()[0];
  if(allTx().length>=5&&Date.now()-(S.lastBackup||firstTx||Date.now())>14*864e5)al.push('<div class="alert y"><div class="t"><b>זמן לגיבוי</b><br>שומרים קובץ ב-iCloud Drive, לקח 10 שניות.</div><button class="btn s" data-a="bkf">גיבוי</button></div>');
  if(S.anchor.at&&Date.now()-S.anchor.at>=7*864e5)al.push('<div class="alert y"><div class="t"><b>זמן לבדיקה השבועית</b><br>20 שניות: מקלידים את היתרה מהבנק.</div><button class="btn s" data-a="recon">לבדיקה</button></div>');
@@ -990,7 +988,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.day)return selectDay(t.dataset.day);
  if(t.dataset.tx){const x=allTx().find(y=>y.id===t.dataset.tx);if(x)openAdd(x);return}
  if(t.dataset.mo){listMonth=t.dataset.mo;document.querySelectorAll('[data-mo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mo===listMonth));return listRes()}
- if(a==='bkf')return backupFile();if(a==='hideinst'){S.hideInstall=1;touch(['settings']);return render()}
+ if(a==='bkf')return backupFile();
  if(a==='bk')return backup();if(a==='rs')return restore();if(a==='wipe')return wipe();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.setup&&mode!=='init'){housekeep();render()}});
